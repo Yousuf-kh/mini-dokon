@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="uz">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Maktab Do'koni</title>
+		<style>
+			body {
+				font-family: sans-serif;
+				background: #121212;
+				color: #fff;
+				max-width: 700px;
+				margin: 30px auto;
+				padding: 0 15px;
+			}
+			.header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				margin-bottom: 16px;
+			}
+			.header h2 {
+				margin: 0;
+			}
+			.buttons {
+				margin-bottom: 20px;
+			}
+			.search {
+				width: 100%;
+				box-sizing: border-box;
+				margin-bottom: 16px;
+				padding: 10px 12px;
+				border: 1px solid #444;
+				border-radius: 6px;
+				background: #1e1e1e;
+				color: #fff;
+				font-size: 15px;
+			}
+			.search::placeholder {
+				color: #aaa;
+			}
+			button {
+				padding: 8px 14px;
+				margin-right: 6px;
+				border: none;
+				border-radius: 6px;
+				background: #2c2c2c;
+				color: #fff;
+				cursor: pointer;
+			}
+			button.active,
+			.buy-btn,
+			.add-btn,
+			.cart-toggle {
+				background: #f59e0b;
+				color: #000;
+				font-weight: bold;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+				gap: 12px;
+			}
+			.card {
+				background: #1e1e1e;
+				padding: 15px;
+				border-radius: 8px;
+				border: 1px solid #333;
+			}
+			.cat {
+				font-size: 12px;
+				color: #f59e0b;
+			}
+			.stock {
+				font-size: 12px;
+				color: #aaa;
+				margin-bottom: 8px;
+			}
+			.price {
+				font-weight: bold;
+				margin: 8px 0 4px;
+			}
+
+			/* O'ng tarafdagi ochilib-yopiladigan savat */
+			.overlay {
+				position: fixed;
+				inset: 0;
+				background: rgba(0, 0, 0, 0.6);
+				display: none;
+				z-index: 99;
+			}
+			.overlay.open {
+				display: block;
+			}
+			.cart-drawer {
+				position: fixed;
+				top: 0;
+				right: -360px;
+				width: 320px;
+				max-width: 90%;
+				height: 100%;
+				background: #1a1a1a;
+				border-left: 1px solid #333;
+				padding: 20px;
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+				transition: right 0.25s ease;
+				z-index: 100;
+			}
+			.cart-drawer.open {
+				right: 0;
+			}
+			.cart-header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				border-bottom: 1px solid #333;
+				padding-bottom: 12px;
+				margin-bottom: 12px;
+			}
+			.cart-header h3 {
+				margin: 0;
+			}
+			.close-btn {
+				background: #333;
+				color: #fff;
+				margin: 0;
+			}
+			#cart-items {
+				flex: 1;
+				overflow-y: auto;
+			}
+			.cart-item {
+				border-bottom: 1px solid #333;
+				padding: 10px 0;
+			}
+			.cart-item-top {
+				display: flex;
+				justify-content: space-between;
+				margin-bottom: 6px;
+			}
+			.cart-item-controls {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+			.qty-btn {
+				padding: 4px 10px;
+				margin: 0 4px;
+			}
+			.del-btn {
+				background: #dc2626;
+				padding: 4px 8px;
+				margin: 0;
+			}
+			.cart-footer {
+				border-top: 1px solid #333;
+				padding-top: 12px;
+			}
+			.total {
+				font-size: 18px;
+				font-weight: bold;
+				margin-bottom: 12px;
+				color: #f59e0b;
+			}
+			.buy-btn {
+				width: 100%;
+				padding: 12px;
+				margin: 0;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="header">
+			<h2>Maktab Do'koni</h2>
+			<button class="cart-toggle" onclick="toggleCart()">
+				Savat (<span id="cart-count">0</span>)
+			</button>
+		</div>
+
+		<input
+			class="search"
+			id="search"
+			type="search"
+			placeholder="Mahsulotni qidirish..."
+			aria-label="Mahsulotni qidirish"
+		/>
+
+		<div class="buttons">
+			<button class="active" onclick="filterItems('Hammasi', this)">Hammasi</button>
+			<button onclick="filterItems('O\'quv', this)">O'quv</button>
+			<button onclick="filterItems('Ichimlik', this)">Ichimlik</button>
+			<button onclick="filterItems('Yegulik', this)">Yegulik</button>
+		</div>
+
+		<div class="grid" id="list"></div>
+
+		<div class="overlay" id="overlay" onclick="toggleCart()"></div>
+
+		<aside class="cart-drawer" id="cart-drawer">
+			<div class="cart-header">
+				<h3>Savat</h3>
+				<button class="close-btn" onclick="toggleCart()">X</button>
+			</div>
+			<div id="cart-items">Savat bo'sh</div>
+			<div class="cart-footer">
+				<div class="total">Jami: <span id="cart-total">0</span> so'm</div>
+				<button class="buy-btn" onclick="checkout()">Sotib olish</button>
+			</div>
+		</aside>
+
+		<script>
+			const products = [
+				{ id: 1, name: 'Daftar (48 varaq)', price: 4000, cat: "O'quv", stock: 5 },
+				{ id: 2, name: "Ruchka (ko'k)", price: 3000, cat: "O'quv", stock: 8 },
+				{ id: 3, name: "Chizg'ich", price: 5000, cat: "O'quv", stock: 3 },
+				{ id: 4, name: 'Suv (0.5l)', price: 4000, cat: 'Ichimlik', stock: 6 },
+				{ id: 5, name: 'Sharbat', price: 6000, cat: 'Ichimlik', stock: 4 },
+				{ id: 6, name: 'Bulochka', price: 5000, cat: 'Yegulik', stock: 4 },
+				{ id: 7, name: 'Somsa', price: 8000, cat: 'Yegulik', stock: 2 },
+			];
+
+			let activeCategory = 'Hammasi';
+			let cart = [];
+
+			function toggleCart() {
+				document.getElementById('cart-drawer').classList.toggle('open');
+				document.getElementById('overlay').classList.toggle('open');
+			}
+
+			function render(items) {
+				const list = document.getElementById('list');
+				list.innerHTML = '';
+
+				if (items.length === 0) {
+					list.innerHTML = '<p style="color:#aaa;">Mahsulot qolmadi</p>';
+					return;
+				}
+
+				for (let i = 0; i < items.length; i++) {
+					const p = items[i];
+					list.innerHTML += `
+          <div class="card">
+            <div class="cat">${p.cat}</div>
+            <h4>${p.name}</h4>
+            <div class="price">${p.price.toLocaleString('uz-UZ')} so'm</div>
+            <div class="stock">Qoldi: ${p.stock} ta</div>
+            <button class="add-btn" onclick="addToCart(${p.id})">+ Savatga</button>
+          </div>
+        `;
+				}
+			}
+
+			function filterItems(cat, btn) {
+				document.querySelectorAll('.buttons button').forEach(b => b.classList.remove('active'));
+				btn.classList.add('active');
+				activeCategory = cat;
+				applyFilters();
+			}
+
+			function applyFilters() {
+				const query = document.getElementById('search').value.trim().toLowerCase();
+				const filtered = products.filter(product => {
+					const hasStock = product.stock > 0;
+					const matchesCategory = activeCategory === 'Hammasi' || product.cat === activeCategory;
+					const matchesSearch = product.name.toLowerCase().includes(query);
+					return hasStock && matchesCategory && matchesSearch;
+				});
+				render(filtered);
+			}
+
+			function addToCart(id) {
+				const product = products.find(p => p.id === id);
+				if (!product || product.stock <= 0) return;
+
+				product.stock--;
+				const item = cart.find(c => c.id === id);
+				if (item) {
+					item.qty++;
+				} else {
+					cart.push({ id: product.id, name: product.name, price: product.price, qty: 1 });
+				}
+
+				applyFilters();
+				renderCart();
+			}
+
+			function changeQty(id, delta) {
+				const item = cart.find(c => c.id === id);
+				const product = products.find(p => p.id === id);
+				if (!item || !product) return;
+
+				if (delta > 0) {
+					if (product.stock <= 0) {
+						alert('Bu mahsulotdan boshqa qolmadi!');
+						return;
+					}
+					item.qty++;
+					product.stock--;
+				} else {
+					item.qty--;
+					product.stock++;
+					if (item.qty <= 0) {
+						cart = cart.filter(c => c.id !== id);
+					}
+				}
+
+				applyFilters();
+				renderCart();
+			}
+
+			function removeItem(id) {
+				const item = cart.find(c => c.id === id);
+				const product = products.find(p => p.id === id);
+				if (item && product) {
+					product.stock += item.qty;
+				}
+				cart = cart.filter(c => c.id !== id);
+				applyFilters();
+				renderCart();
+			}
+
+			function renderCart() {
+				const cartEl = document.getElementById('cart-items');
+				const countEl = document.getElementById('cart-count');
+				const totalEl = document.getElementById('cart-total');
+
+				if (cart.length === 0) {
+					cartEl.innerHTML = "Savat bo'sh";
+					countEl.textContent = '0';
+					totalEl.textContent = '0';
+					return;
+				}
+
+				let html = '';
+				let total = 0;
+				let count = 0;
+
+				cart.forEach(item => {
+					const sum = item.price * item.qty;
+					total += sum;
+					count += item.qty;
+					html += `
+            <div class="cart-item">
+              <div class="cart-item-top">
+                <b>${item.name}</b>
+                <button class="del-btn" onclick="removeItem(${item.id})">x</button>
+              </div>
+              <div class="cart-item-controls">
+                <div>
+                  <button class="qty-btn" onclick="changeQty(${item.id}, -1)">-</button>
+                  <b>${item.qty}</b>
+                  <button class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+                </div>
+                <span>${sum.toLocaleString('uz-UZ')} so'm</span>
+              </div>
+            </div>
+          `;
+				});
+
+				cartEl.innerHTML = html;
+				countEl.textContent = count;
+				totalEl.textContent = total.toLocaleString('uz-UZ');
+			}
+
+			function checkout() {
+				if (cart.length === 0) {
+					alert("Savat bo'sh! Avval mahsulot tanlang.");
+					return;
+				}
+				const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+				alert(`Buyurtma qabul qilindi! Jami: ${total.toLocaleString('uz-UZ')} so'm`);
+				cart = [];
+				renderCart();
+				applyFilters();
+				toggleCart();
+			}
+
+			document.getElementById('search').addEventListener('input', applyFilters);
+			applyFilters();
+		</script>
+	</body>
+</html>
